@@ -1,0 +1,4 @@
+.env
+server.out.log
+server.err.log
+__pycache__/

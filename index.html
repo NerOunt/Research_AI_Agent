@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Water EMS Research Agent</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div>
+        <p class="eyebrow">Research agent</p>
+        <h1>Диссоциация и рекомбинация воды в ЭМС</h1>
+      </div>
+      <div class="status-strip" aria-label="Статус подключений">
+        <span id="backendStatus" class="status-dot pending">Сервер</span>
+        <span id="llmStatus" class="status-dot pending">Gemini</span>
+        <span id="qdrantStatus" class="status-dot pending">Qdrant</span>
+      </div>
+    </header>
+
+    <main class="layout">
+      <section class="search-panel" aria-labelledby="searchTitle">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">Запрос</p>
+            <h2 id="searchTitle">Поиск и сбор статей</h2>
+          </div>
+          <button id="resetBtn" class="icon-btn" type="button" title="Сбросить форму" aria-label="Сбросить форму">
+            ↺
+          </button>
+        </div>
+
+        <label class="field">
+          <span>Тема</span>
+          <textarea id="queryInput" rows="5">("water dissociation" OR "water splitting" OR "water recombination") AND (transport OR mass transfer OR ion transport) AND ("electromembrane system" OR electrodialysis OR "ion-exchange membrane" OR "bipolar membrane")</textarea>
+        </label>
+
+        <div class="grid two">
+          <label class="field">
+            <span>Год от</span>
+            <input id="yearFrom" type="number" min="1900" max="2100" placeholder="например 1990" />
+          </label>
+          <label class="field">
+            <span>Год до</span>
+            <input id="yearTo" type="number" min="1900" max="2100" placeholder="например 2026" />
+          </label>
+        </div>
+
+        <fieldset class="sources">
+          <legend>Базы и индексы</legend>
+          <label><input type="checkbox" value="arxiv" checked /> arXiv</label>
+          <label><input type="checkbox" value="crossref" checked /> Crossref DOI</label>
+          <label><input type="checkbox" value="openalex" checked /> OpenAlex</label>
+          <label><input type="checkbox" value="elibrary" checked /> eLIBRARY ручной импорт</label>
+        </fieldset>
+
+        <div class="grid two">
+          <button id="searchBtn" class="primary" type="button">Искать статьи</button>
+          <button id="analyzeBtn" type="button">Сделать обзор</button>
+        </div>
+
+        <div class="import-box">
+          <h3>Ручной импорт</h3>
+          <textarea id="manualInput" rows="4" placeholder="DOI, ссылка или библиографическая запись. По одной записи на строку."></textarea>
+          <button id="importBtn" type="button">Добавить статью</button>
+        </div>
+      </section>
+
+      <section class="workbench" aria-live="polite">
+        <div class="toolbar">
+          <div>
+            <p class="eyebrow">Статьи</p>
+            <h2><span id="resultCount">0</span> публикаций</h2>
+          </div>
+          <div class="toolbar-actions">
+            <button id="dedupeBtn" type="button">Убрать дубли</button>
+            <button id="indexBtn" type="button">В Qdrant</button>
+            <button id="exportBtn" type="button">Экспорт JSON</button>
+          </div>
+        </div>
+
+        <div id="messages" class="messages" hidden></div>
+
+        <div class="tabs" role="tablist" aria-label="Разделы">
+          <button class="tab active" data-tab="results" type="button">Статьи</button>
+          <button class="tab" data-tab="analysis" type="button">Анализ</button>
+          <button class="tab" data-tab="workflow" type="button">Методика</button>
+        </div>
+
+        <section id="resultsTab" class="tab-panel active">
+          <div id="results" class="results empty">
+            <p>Запустите поиск или добавьте статьи вручную. Здесь появятся DOI, источники, ссылки и краткие аннотации.</p>
+          </div>
+        </section>
+
+        <section id="analysisTab" class="tab-panel">
+          <div class="analysis-grid">
+            <article class="analysis-card">
+              <h3>Саммариз</h3>
+              <div id="summaryOutput" class="prose muted">После анализа здесь будет краткий обзор найденных статей.</div>
+            </article>
+            <article class="analysis-card">
+              <h3>Перевод и выводы</h3>
+              <div id="translationOutput" class="prose muted">Gemini сформирует русский обзор: механизмы, модели, экспериментальные методы и пробелы.</div>
+            </article>
+          </div>
+        </section>
+
+        <section id="workflowTab" class="tab-panel">
+          <div class="workflow">
+            <div>
+              <h3>Что собирает агент</h3>
+              <p>Теоретические и экспериментальные работы о влиянии диссоциации/рекомбинации молекул воды на перенос в электромембранных системах: электродиализ, ионообменные и биполярные мембраны, перенос H+/OH-, концентрационная поляризация, водное расщепление на межфазных границах.</p>
+            </div>
+            <div>
+              <h3>Как работать с закрытыми базами</h3>
+              <p>Scopus и Web of Science требуют институционального API-доступа, поэтому скрыты из обычного поиска. eLIBRARY удобнее добавлять ручным импортом DOI/ссылок/записей, потому что публичного стабильного API нет.</p>
+            </div>
+          </div>
+        </section>
+      </section>
+    </main>
+
+    <template id="resultTemplate">
+      <article class="result-card">
+        <div class="result-main">
+          <p class="source"></p>
+          <h3></h3>
+          <p class="authors"></p>
+          <p class="abstract"></p>
+          <div class="meta"></div>
+        </div>
+        <div class="result-actions">
+          <a class="open-link" target="_blank" rel="noreferrer">Открыть</a>
+          <button class="remove-btn" type="button">Удалить</button>
+        </div>
+      </article>
+    </template>
+
+    <script src="./app.js"></script>
+  </body>
+</html>
